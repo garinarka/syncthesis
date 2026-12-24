@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #181311 !important;
+  }
+}
