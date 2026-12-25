@@ -1,0 +1,93 @@
+import { X } from 'lucide-react';
+import { REPORT_PRESETS } from '../core/templates/reportPresets';
+import { DEMO_PROJECTS } from '../core/sample/demoProject';
+import { ReportPresetId, SyncThesisProject } from '../types/project';
+
+interface NewProjectModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreateFromPreset: (presetId: ReportPresetId) => void;
+  onLoadDemo: (demo: SyncThesisProject) => void;
+}
+
+export function NewProjectModal({
+  isOpen,
+  onClose,
+  onCreateFromPreset,
+  onLoadDemo,
+}: NewProjectModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/35 flex items-center justify-center p-4">
+      <div className="animate-modal-in bg-white border border-[#E4E4E7] rounded-[10px] max-w-xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[18px] font-semibold text-[#18181B]">Mulai Proyek Baru</h2>
+            <p className="text-[13px] text-[#5F5F68] mt-1">
+              Memilih template baru akan mengganti draf yang sedang dibuka. Anda tetap bisa mengurungkannya lewat notifikasi jika perlu.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup dialog"
+            onClick={onClose}
+            className="p-1.5 rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          <h3 className="text-[13px] font-semibold text-[#18181B]">Pilih Format Laporan</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {Object.values(REPORT_PRESETS).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  onCreateFromPreset(preset.id);
+                  onClose();
+                }}
+                className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] hover:border-[#2447D8] hover:bg-[#F8FAFF]"
+              >
+                <div className="text-[14px] font-semibold text-[#18181B]">
+                  {preset.shortLabel}
+                </div>
+                <p className="text-[12px] text-[#5F5F68] mt-1 leading-relaxed">
+                  {preset.description}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-3 border-t border-[#E4E4E7]">
+          <h3 className="text-[13px] font-semibold text-[#18181B]">Atau Buka Contoh Proyek</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {DEMO_PROJECTS.map((demo) => (
+              <button
+                key={demo.id}
+                type="button"
+                onClick={() => {
+                  onLoadDemo(demo);
+                  onClose();
+                }}
+                className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#2447D8] hover:bg-[#F8FAFF]"
+              >
+                <div className="text-[14px] font-semibold text-[#18181B]">
+                  {demo.presetId === 'coding-lab'
+                    ? 'Contoh Praktikum Coding (BST C++)'
+                    : 'Contoh Studi Kasus (Kopi Nusantara)'}
+                </div>
+                <p className="text-[12px] text-[#5F5F68] mt-1">
+                  {demo.sections.length} bab laporan dan {demo.slides.length} slide siap ekspor.
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
