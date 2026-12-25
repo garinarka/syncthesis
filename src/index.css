@@ -3,12 +3,94 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+}
+
+button {
+  transition: transform 100ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.slide-brand {
+  view-transition-name: slide-brand;
+}
+
+.slide-rail {
+  view-transition-name: slide-rail;
+}
+
+.slide-title {
+  view-transition-name: slide-title;
+}
+
+.slide-counter {
+  view-transition-name: slide-counter;
+}
+
+::view-transition-group(slide-brand),
+::view-transition-group(slide-rail),
+::view-transition-group(slide-title),
+::view-transition-group(slide-counter) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-in {
+  animation: modalIn 160ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.animate-toast-in {
+  animation: toastIn 200ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:not(:disabled):active {
+    transform: none;
+  }
 }
 
 @media print {
   body {
     background: #ffffff !important;
-    color: #181311 !important;
+    color: #18181b !important;
   }
 }
