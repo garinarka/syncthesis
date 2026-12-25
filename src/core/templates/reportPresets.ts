@@ -66,22 +66,22 @@ export const REPORT_PRESETS: Record<ReportPresetId, ReportPresetDefinition> = {
         placeholderBody: 'Summarize the research objective, method, core quantitative findings, and conclusion in 150 to 250 words.',
       },
       {
-        code: '1',
+        code: '1.',
         title: 'Introduction',
         placeholderBody: 'State the empirical gap, literature context, and concrete research questions addressed by this paper.',
       },
       {
-        code: '2',
+        code: '2.',
         title: 'Method',
         placeholderBody: 'Document participants, instruments, data collection procedure, and analytical model.',
       },
       {
-        code: '3',
+        code: '3.',
         title: 'Results',
         placeholderBody: 'Report observed metrics, statistical outputs, and structured tables without speculative interpretation.',
       },
       {
-        code: '4',
+        code: '4.',
         title: 'Discussion',
         placeholderBody: 'Interpret how results compare to prior studies, note study limitations, and propose practical implications.',
       },
@@ -126,32 +126,32 @@ export const REPORT_PRESETS: Record<ReportPresetId, ReportPresetDefinition> = {
   },
   executive: {
     id: 'executive',
-    name: 'Executive Case Study & Strategic Brief',
-    shortLabel: 'Executive Brief',
-    description: 'Format ringkas berbasis Pyramid Principle untuk studi kasus manajemen, audit bisnis, dan proposal keputusan.',
+    name: 'Ringkasan Eksekutif & Studi Kasus',
+    shortLabel: 'Eksekutif',
+    description: 'Format ringkas untuk studi kasus manajemen, audit bisnis, dan proposal keputusan yang langsung ke inti.',
     citationStyle: 'Harvard / Inline Source',
     pageSize: 'A4',
     marginsMm: { top: 25, right: 25, bottom: 25, left: 25 },
     supportsCodeBlocks: false,
     defaultSections: [
       {
-        code: '01',
-        title: 'Executive Summary',
+        code: 'Bagian 1',
+        title: 'Ringkasan Keputusan',
         placeholderBody: 'Sampaikan rekomendasi utama, estimasi dampak bisnis, dan prioritas eksekusi di halaman pertama.',
       },
       {
-        code: '02',
-        title: 'Situation & Diagnostic',
+        code: 'Bagian 2',
+        title: 'Situasi & Diagnostik',
         placeholderBody: 'Petakan kondisi pasar, posisi finansial, serta hambatan operasional utama berbasis data lapangan.',
       },
       {
-        code: '03',
-        title: 'Strategic Options & Trade-offs',
+        code: 'Bagian 3',
+        title: 'Opsi Strategis & Pertimbangan',
         placeholderBody: 'Bandingkan alternatif strategi beserta biaya, risiko, dan prasyarat sumber dayanya.',
       },
       {
-        code: '04',
-        title: 'Execution Roadmap & KPI',
+        code: 'Bagian 4',
+        title: 'Rencana Eksekusi & KPI',
         placeholderBody: 'Susun tahapan implementasi per kuartal, penanggung jawab, dan indikator keberhasilan terukur.',
       },
     ],
@@ -220,9 +220,9 @@ export function buildSectionsFromPreset(presetId: ReportPresetId): ReportSection
               id: `code-${Date.now()}`,
               filename: 'main.cpp',
               language: 'cpp',
-              code: '#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << "SyncThesis Coding Lab Ready" << endl;\n  return 0;\n}',
+              code: '#include <iostream>\nusing namespace std;\n\nint main() {\n  cout << "Program siap diuji" << endl;\n  return 0;\n}',
               sampleInput: '(tidak ada input)',
-              sampleOutput: 'SyncThesis Coding Lab Ready',
+              sampleOutput: 'Program siap diuji',
               timeComplexity: 'O(1)',
               spaceComplexity: 'O(1)',
             },
@@ -235,7 +235,8 @@ export function syncSlidesFromSections(
   sections: ReportSection[],
   title: string,
   subtitle: string,
-  rhythm: 'alternating' | 'dark' | 'light'
+  rhythm: 'alternating' | 'dark' | 'light',
+  existingSlides: SlideItem[] = []
 ): SlideItem[] {
   const getSurface = (idx: number): 'dark' | 'light' => {
     if (rhythm === 'dark') return 'dark';
@@ -243,16 +244,21 @@ export function syncSlidesFromSections(
     return idx % 2 === 0 ? 'dark' : 'light';
   };
 
+  const existingById = new Map(existingSlides.map((s) => [s.id, s]));
+  const existingCover = existingSlides.find((s) => s.layout === 'cover');
+
   const slides: SlideItem[] = [
     {
-      id: 'slide-cover',
+      id: existingCover?.id || 'slide-cover',
       index: 1,
       layout: 'cover',
       themeSurface: getSurface(0),
       actionTitle: title,
       subtitle,
-      kicker: 'SYNCED DECK',
-      speakerNotes: `Perkenalan topik ${title} dan ruang lingkup presentasi.`,
+      kicker: existingCover?.kicker || 'Presentasi',
+      speakerNotes:
+        existingCover?.speakerNotes?.trim() ||
+        `Perkenalan topik ${title} dan ruang lingkup presentasi.`,
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
     },
   ];
@@ -261,15 +267,18 @@ export function syncSlidesFromSections(
     const hasCode = Boolean(sec.codeBlocks && sec.codeBlocks.length > 0);
     const hasBullets = Boolean(sec.bullets && sec.bullets.length > 0);
     const slideIdx = idx + 2;
+    const expectedId = `slide-${sec.id}`;
+    const prev = existingById.get(expectedId) || existingSlides[idx + 1];
 
     slides.push({
-      id: `slide-${sec.id}`,
+      id: expectedId,
       index: slideIdx,
       layout: hasCode ? 'code-walkthrough' : hasBullets ? 'split-cards' : 'kpi-strip',
       themeSurface: getSurface(idx + 1),
       actionTitle: sec.title,
       subtitle: sec.body.slice(0, 140),
       kicker: sec.code,
+      metrics: prev?.metrics,
       cards: hasBullets
         ? sec.bullets!.slice(0, 4).map((b, bIdx) => ({
             title: `Poin ${bIdx + 1}`,
@@ -282,7 +291,9 @@ export function syncSlidesFromSections(
             },
           ],
       codeSnippet: hasCode ? sec.codeBlocks![0] : undefined,
-      speakerNotes: `Jelaskan inti dari ${sec.code} ${sec.title}: ${sec.body}`,
+      speakerNotes:
+        prev?.speakerNotes?.trim() ||
+        `Jelaskan inti dari ${sec.code} ${sec.title}: ${sec.body}`,
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
     });
   });

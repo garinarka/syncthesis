@@ -74,9 +74,9 @@ export function buildPrintableReportHtml(project: SyncThesisProject): string {
 <title>${escapeHtml(project.metadata.title)}</title>
 <style>
   @page { size: ${preset.pageSize}; margin: ${preset.marginsMm.top}mm ${preset.marginsMm.right}mm ${preset.marginsMm.bottom}mm ${preset.marginsMm.left}mm; }
-  body { font-family: Inter, system-ui, sans-serif; color: #18181B; line-height: 1.65; font-size: 11pt; max-width: 780px; margin: 0 auto; }
+  body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #18181B; line-height: 1.65; font-size: 11pt; max-width: 780px; margin: 0 auto; }
   header { text-align: center; border-bottom: 2px solid ${accent}; padding-bottom: 18px; margin-bottom: 24px; }
-  header .course { color: ${accent}; font-weight: 700; font-size: 10pt; letter-spacing: 0.08em; text-transform: uppercase; }
+  header .course { color: ${accent}; font-weight: 700; font-size: 10pt;   }
   header h1 { font-size: 20pt; margin: 8px 0; }
   header .sub { color: #52525B; font-size: 11pt; }
   header .meta { margin-top: 12px; font-size: 10pt; color: #3F3F46; }
@@ -84,7 +84,7 @@ export function buildPrintableReportHtml(project: SyncThesisProject): string {
   table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 10pt; }
   th { background: ${accent}; color: #FFFFFF; text-align: left; padding: 8px 10px; }
   td { border: 1px solid #D4D4D8; padding: 7px 10px; }
-  .code-box { border: 1px solid #D4D4D8; border-left: 4px solid ${accent}; border-radius: 6px; margin: 14px 0; overflow: hidden; }
+  .code-box { border: 1px solid #D4D4D8;  border-radius: 6px; margin: 14px 0; overflow: hidden; }
   .code-head { background: #F4F4F5; padding: 6px 10px; font-family: monospace; font-size: 9.5pt; font-weight: 700; }
   pre { margin: 0; padding: 12px; background: #FAFAFA; font-size: 9pt; overflow-x: auto; }
   .code-meta { background: #F4F4F5; padding: 6px 10px; font-size: 9pt; color: #3F3F46; }
@@ -95,7 +95,7 @@ export function buildPrintableReportHtml(project: SyncThesisProject): string {
     <div class="course">${escapeHtml(project.metadata.course)}</div>
     <h1>${escapeHtml(project.metadata.title)}</h1>
     <div class="sub">${escapeHtml(project.metadata.subtitle)}</div>
-    <div class="meta">${project.metadata.authors.map((a) => `${escapeHtml(a.name)} (${escapeHtml(a.studentId)})`).join(' • ')}</div>
+    <div class="meta">${project.metadata.authors.map((a) => `${escapeHtml(a.name)} (${escapeHtml(a.studentId)})`).join(', ')}</div>
     <div class="meta">${escapeHtml(project.metadata.institution)} | ${escapeHtml(project.metadata.date)}</div>
   </header>
   ${sectionsHtml}

@@ -72,8 +72,8 @@ export async function buildPptxArrayBuffer(project: SyncThesisProject): Promise<
   pptx.title = project.metadata.title;
   pptx.subject = project.metadata.topic;
 
-  const fontHeading = project.theme.fontHeading || 'Inter';
-  const fontBody = project.theme.fontBody || 'Inter';
+  const fontHeading = project.theme.fontHeading || 'Segoe UI';
+  const fontBody = project.theme.fontBody || 'Segoe UI';
   const fontMono = project.theme.fontMono || 'Consolas';
   const totalSlides = project.slides.length;
 

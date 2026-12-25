@@ -21,7 +21,7 @@ export function saveGeminiKey(key: string): void {
       localStorage.setItem(STORAGE_KEY, key.trim());
     }
   } catch {
-    // Ignore storage quota errors in restricted browsing contexts.
+    // Ignore storage errors in restricted contexts.
   }
 }
 
@@ -40,9 +40,9 @@ export async function generateProjectWithGemini(
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(req.apiKey)}`;
 
   const systemPrompt = [
-    'Kamu adalah SyncThesis Dual-Engine Architect.',
-    'Hasilkan JSON valid sesuai struktur laporan akademik + slide presentasi tanpa markdown fence.',
-    'Aturan ketat Anti-Slop: dilarang memakai em dash, double hyphen, atau kata klise seperti krusial, holistik, sinergis, seamless, robust, komprehensif.',
+    'Kamu adalah asisten penyusun laporan akademik dan slide presentasi.',
+    'Hasilkan JSON valid tanpa markdown fence.',
+    'Tulis dengan bahasa padat, faktual, tanpa em dash, tanpa double hyphen, dan tanpa kata klise seperti krusial, holistik, sinergis, seamless, robust, komprehensif.',
     'Format JSON: { "title": string, "subtitle": string, "brandLabel": string, "sections": [{ "code": string, "title": string, "body": string, "bullets": string[] }], "slides": [{ "actionTitle": string, "subtitle": string, "cards": [{ "title": string, "body": string }], "speakerNotes": string }] }',
   ].join('\n');
 
@@ -50,8 +50,8 @@ export async function generateProjectWithGemini(
     `Topik: ${req.topic}`,
     `Mata Kuliah: ${req.course}`,
     `Institusi: ${req.institution}`,
-    `Preset Laporan: ${req.presetId}`,
-    `Catatan / Bahan Mentah:\n${req.notes}`,
+    `Format Laporan: ${req.presetId}`,
+    `Bahan / Catatan:\n${req.notes}`,
   ].join('\n');
 
   const response = await fetch(endpoint, {
@@ -72,7 +72,7 @@ export async function generateProjectWithGemini(
   });
 
   if (!response.ok) {
-    throw new Error(`Gemini API gagal merespons (HTTP ${response.status}). Periksa kembali API Key Anda.`);
+    throw new Error(`Permintaan gagal (HTTP ${response.status}). Periksa kembali kunci API Anda.`);
   }
 
   const payload = (await response.json()) as {
@@ -99,7 +99,7 @@ export async function generateProjectWithGemini(
 
   const detectedTheme = detectTopicTheme(`${req.topic} ${req.course}`);
   const title = sanitizeSlopText(parsed.title || req.topic);
-  const subtitle = sanitizeSlopText(parsed.subtitle || `Analisis terstruktur untuk ${req.course}`);
+  const subtitle = sanitizeSlopText(parsed.subtitle || `Ringkasan terstruktur untuk ${req.course}`);
 
   const sections =
     parsed.sections && parsed.sections.length > 0
@@ -157,17 +157,17 @@ export async function generateProjectWithGemini(
         month: 'long',
         year: 'numeric',
       }),
-      brandLabel: parsed.brandLabel || 'syncthesis.',
+      brandLabel: parsed.brandLabel || 'syncthesis',
       authors: [{ name: 'Tim Penyusun', studentId: '00.00.0000' }],
     },
     theme: {
       themeId: detectedTheme,
       autoDetect: true,
       rhythm: 'alternating',
-      fontHeading: 'Inter',
-      fontBody: 'Inter',
-      fontMono: 'JetBrains Mono',
-      radiusOuter: 14,
+      fontHeading: 'Segoe UI',
+      fontBody: 'Segoe UI',
+      fontMono: 'Consolas',
+      radiusOuter: 10,
     },
     sections,
     slides,
