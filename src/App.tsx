@@ -283,6 +283,17 @@ export function App() {
   };
 
   const handleSyncSlides = () => {
+    const sectionIds = new Set(project.sections.map((s) => s.id));
+    const orphanedManual = project.slides.filter(
+      (s) => s.manuallyEdited && s.sourceSectionId && !sectionIds.has(s.sourceSectionId)
+    );
+    if (orphanedManual.length > 0) {
+      const ok = window.confirm(
+        `Bab asal untuk ${orphanedManual.length} slide buatan tangan sudah dihapus. Sinkronkan akan menghapus slide tersebut dari dek (masih bisa diurungkan). Lanjutkan?`
+      );
+      if (!ok) return;
+    }
+
     const previous = project;
     const synced = syncSlidesFromSections(
       project.sections,
@@ -299,11 +310,41 @@ export function App() {
     pushUndo({ kind: 'snapshot', project: previous, label: 'sinkronkan slide' });
     runViewTransition(() => {
       setProject(nextProject);
-      setActiveSlideIndex(0);
+      setActiveSlideIndex((curr) => Math.min(curr, Math.max(0, synced.length - 1)));
     });
     persistImmediately(nextProject);
     showToast({
-      text: 'Slide disinkronkan. Slide yang diedit manual tetap dipertahankan.',
+      text: 'Slide disinkronkan. Catatan pembicara dan slide buatan tangan tetap aman.',
+      actionLabel: 'Urungkan',
+      onAction: handleUndo,
+    });
+  };
+
+  const handleResetSlideFromSection = (slideId: string) => {
+    const previous = project;
+    const unlockedSlides = project.slides.map((s) =>
+      s.id === slideId ? { ...s, manuallyEdited: false } : s
+    );
+    const rebuilt = syncSlidesFromSections(
+      project.sections,
+      project.metadata.title,
+      project.metadata.subtitle,
+      project.theme.rhythm,
+      unlockedSlides
+    );
+    const nextProject: SyncThesisProject = {
+      ...project,
+      slides: rebuilt,
+      updatedAt: new Date().toISOString(),
+    };
+    pushUndo({ kind: 'snapshot', project: previous, label: 'reset slide dari bab' });
+    runViewTransition(() => {
+      setProject(nextProject);
+      setActiveSlideIndex((curr) => Math.min(curr, Math.max(0, rebuilt.length - 1)));
+    });
+    persistImmediately(nextProject);
+    showToast({
+      text: 'Slide diperbarui ulang mengikuti isi bab terbaru.',
       actionLabel: 'Urungkan',
       onAction: handleUndo,
     });
@@ -313,7 +354,7 @@ export function App() {
     setProject((prev) => ({
       ...prev,
       slides: prev.slides.map((s) =>
-        s.id === slideId ? { ...s, speakerNotes: notes, manuallyEdited: true } : s
+        s.id === slideId ? { ...s, speakerNotes: notes } : s
       ),
     }));
   };
@@ -438,6 +479,7 @@ export function App() {
               onSelectSlide={handleSelectSlide}
               onUpdateSpeakerNotes={handleUpdateSpeakerNotes}
               onSyncSlides={handleSyncSlides}
+              onResetSlide={handleResetSlideFromSection}
             />
           )}
 
@@ -451,6 +493,7 @@ export function App() {
                 onSelectSlide={handleSelectSlide}
                 onUpdateSpeakerNotes={handleUpdateSpeakerNotes}
                 onSyncSlides={handleSyncSlides}
+                onResetSlide={handleResetSlideFromSection}
               />
               <ReportPreview project={project} />
             </div>

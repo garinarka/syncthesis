@@ -201,7 +201,8 @@ export function trimAtWordBoundary(text: string, maxLen: number): string {
   const slice = clean.slice(0, maxLen);
   const lastSpace = slice.lastIndexOf(' ');
   const cutoff = lastSpace > Math.floor(maxLen * 0.6) ? lastSpace : maxLen;
-  return `${slice.slice(0, cutoff).replace(/[,;:.]+$/, '')}...`;
+  const trimmed = slice.slice(0, cutoff).trimEnd().replace(/[,;:.\s…]+$/, '');
+  return `${trimmed}...`;
 }
 
 export function createCustomSection(index: number, title = 'Bagian Baru'): ReportSection {
@@ -254,13 +255,11 @@ export function syncSlidesFromSections(
   };
 
   const existingCover = existingSlides.find((s) => s.layout === 'cover');
-  const existingBySection = new Map<string, SlideItem>();
+  const byId = new Map<string, SlideItem>(existingSlides.map((s) => [s.id, s]));
+  const curatedBySection = new Map<string, SlideItem>();
   for (const s of existingSlides) {
-    if (s.sourceSectionId) {
-      existingBySection.set(s.sourceSectionId, s);
-    }
-    if (s.id.startsWith('slide-')) {
-      existingBySection.set(s.id.replace(/^slide-/, ''), s);
+    if (s.sourceSectionId && !s.id.startsWith(`slide-${s.sourceSectionId}`)) {
+      curatedBySection.set(s.sourceSectionId, s);
     }
   }
 
@@ -287,12 +286,11 @@ export function syncSlidesFromSections(
   ];
 
   sections.forEach((sec) => {
-    const prev = existingBySection.get(sec.id);
-
-    if (prev?.manuallyEdited) {
+    const curated = curatedBySection.get(sec.id);
+    if (curated?.manuallyEdited) {
       const nextIdx = slides.length + 1;
       slides.push({
-        ...prev,
+        ...curated,
         index: nextIdx,
         themeSurface: getSurface(nextIdx - 1),
       });
@@ -303,9 +301,19 @@ export function syncSlidesFromSections(
     const validBullets = (sec.bullets || []).filter((b) => b.trim().length > 0);
 
     if (hasCode) {
+      const id = `slide-${sec.id}`;
+      const prev = byId.get(id) ?? curated;
       const nextIdx = slides.length + 1;
+      if (prev?.manuallyEdited) {
+        slides.push({
+          ...prev,
+          index: nextIdx,
+          themeSurface: getSurface(nextIdx - 1),
+        });
+        return;
+      }
       slides.push({
-        id: `slide-${sec.id}`,
+        id,
         sourceSectionId: sec.id,
         index: nextIdx,
         layout: 'code-walkthrough',
@@ -327,9 +335,21 @@ export function syncSlidesFromSections(
       for (let offset = 0; offset < validBullets.length; offset += chunkSize) {
         const chunk = validBullets.slice(offset, offset + chunkSize);
         const pageNum = Math.floor(offset / chunkSize) + 1;
+        const id = pageNum === 1 ? `slide-${sec.id}` : `slide-${sec.id}-p${pageNum}`;
+        const prev = byId.get(id) ?? (pageNum === 1 ? curated : undefined);
         const nextIdx = slides.length + 1;
+
+        if (prev?.manuallyEdited) {
+          slides.push({
+            ...prev,
+            index: nextIdx,
+            themeSurface: getSurface(nextIdx - 1),
+          });
+          continue;
+        }
+
         slides.push({
-          id: pageNum === 1 ? `slide-${sec.id}` : `slide-${sec.id}-p${pageNum}`,
+          id,
           sourceSectionId: sec.id,
           index: nextIdx,
           layout: 'split-cards',
@@ -342,7 +362,7 @@ export function syncSlidesFromSections(
             body: b,
           })),
           speakerNotes:
-            (pageNum === 1 ? prev?.speakerNotes?.trim() : '') ||
+            prev?.speakerNotes?.trim() ||
             `Uraikan poin ${offset + 1} sampai ${offset + chunk.length} dari ${sec.title}.`,
           morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
         });
@@ -350,9 +370,20 @@ export function syncSlidesFromSections(
       return;
     }
 
+    const id = `slide-${sec.id}`;
+    const prev = byId.get(id) ?? curated;
     const nextIdx = slides.length + 1;
+    if (prev?.manuallyEdited) {
+      slides.push({
+        ...prev,
+        index: nextIdx,
+        themeSurface: getSurface(nextIdx - 1),
+      });
+      return;
+    }
+
     slides.push({
-      id: `slide-${sec.id}`,
+      id,
       sourceSectionId: sec.id,
       index: nextIdx,
       layout: 'kpi-strip',

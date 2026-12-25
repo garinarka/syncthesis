@@ -74,16 +74,22 @@ describe('Quality Gates & Non-Destructive Sync', () => {
     expect(syncedBab2?.manuallyEdited).toBe(true);
   });
 
-  it('trims long text at word boundaries without cutting words in half', () => {
+  it('trims long text at word boundaries and never emits four trailing dots', () => {
     const text = 'Strategi efisiensi rantai pasok memungkinkan kedai mempertahankan margin kotor stabil.';
     const trimmed = trimAtWordBoundary(text, 45);
     expect(trimmed.endsWith('...')).toBe(true);
+    expect(trimmed.endsWith('....')).toBe(false);
     const withoutEllipsis = trimmed.slice(0, -3);
     expect(text.startsWith(withoutEllipsis)).toBe(true);
     expect(text[withoutEllipsis.length]).toBe(' ');
+
+    const dotted = 'Kalimat pertama sudah selesai di sini. Kalimat kedua menyusul panjang sekali untuk diuji.';
+    const trimmedDotted = trimAtWordBoundary(dotted, 40);
+    expect(trimmedDotted.endsWith('...')).toBe(true);
+    expect(trimmedDotted.endsWith('....')).toBe(false);
   });
 
-  it('paginates sections with more than 4 bullets into continuation slides without dropping items', () => {
+  it('paginates sections with more than 4 bullets and keeps both pages & notes intact on sync', () => {
     const richSection = {
       id: 'sec-rich',
       code: 'BAB II',
@@ -99,19 +105,51 @@ describe('Quality Gates & Non-Destructive Sync', () => {
       ],
     };
 
-    const slides = syncSlidesFromSections(
+    const initial = syncSlidesFromSections(
       [richSection],
       'Judul Proyek',
       'Subjudul Proyek',
       'alternating',
       []
     );
-    // Cover + 2 content slides (4 cards + 2 cards)
-    expect(slides).toHaveLength(3);
-    expect(slides[1].cards).toHaveLength(4);
-    expect(slides[2].cards).toHaveLength(2);
-    expect(slides[2].cards?.[0].body).toContain('Poin kelima');
-    expect(slides[2].cards?.[1].body).toContain('Poin keenam');
+    expect(initial).toHaveLength(3);
+    expect(initial[1].cards).toHaveLength(4);
+    expect(initial[2].cards).toHaveLength(2);
+
+    // Scenario 1: Edit speaker notes on page 2, then sync -> page 1 (poin 1-4) must NOT vanish
+    const editedPage2 = initial.map((s) =>
+      s.id === 'slide-sec-rich-p2' ? { ...s, speakerNotes: 'Catatan halaman 2 khusus' } : s
+    );
+    const afterSync1 = syncSlidesFromSections(
+      [richSection],
+      'Judul Proyek',
+      'Subjudul Proyek',
+      'alternating',
+      editedPage2
+    );
+    expect(afterSync1).toHaveLength(3);
+    expect(afterSync1[1].id).toBe('slide-sec-rich');
+    expect(afterSync1[1].cards).toHaveLength(4);
+    expect(afterSync1[2].id).toBe('slide-sec-rich-p2');
+    expect(afterSync1[2].speakerNotes).toBe('Catatan halaman 2 khusus');
+
+    // Scenario 2: Edit speaker notes on page 1, update section title, then sync -> page 1 notes stay AND title updates
+    const editedPage1 = afterSync1.map((s) =>
+      s.id === 'slide-sec-rich' ? { ...s, speakerNotes: 'Catatan halaman 1 khusus' } : s
+    );
+    const updatedSection = { ...richSection, title: 'Enam Temuan Terbaru' };
+    const afterSync2 = syncSlidesFromSections(
+      [updatedSection],
+      'Judul Proyek',
+      'Subjudul Proyek',
+      'alternating',
+      editedPage1
+    );
+    expect(afterSync2).toHaveLength(3);
+    expect(afterSync2[1].actionTitle).toBe('Enam Temuan Terbaru');
+    expect(afterSync2[1].speakerNotes).toBe('Catatan halaman 1 khusus');
+    expect(afterSync2[2].actionTitle).toBe('Enam Temuan Terbaru (lanjutan 2)');
+    expect(afterSync2[2].speakerNotes).toBe('Catatan halaman 2 khusus');
   });
 
   it('flags em dashes and buzzwords then sanitizes them cleanly', () => {

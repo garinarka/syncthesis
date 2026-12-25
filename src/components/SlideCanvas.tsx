@@ -16,6 +16,7 @@ interface SlideCanvasProps {
   onSelectSlide: (idx: number) => void;
   onUpdateSpeakerNotes: (slideId: string, notes: string) => void;
   onSyncSlides: () => void;
+  onResetSlide: (slideId: string) => void;
 }
 
 const STAGE_WIDTH = 960;
@@ -114,6 +115,7 @@ function SlideStageContent({
   }
 
   const hasMetrics = Boolean(activeSlide.metrics && activeSlide.metrics.length > 0);
+  const singleCard = (activeSlide.cards?.length ?? 0) === 1;
 
   return (
     <div className="flex-1 px-11 py-8 flex flex-col gap-5 min-h-0">
@@ -240,8 +242,8 @@ function SlideStageContent({
 
           {activeSlide.cards && activeSlide.cards.length > 0 && (
             <div
-              className={`grid grid-cols-2 gap-4 ${
-                hasMetrics ? 'items-start' : 'flex-1 min-h-0 items-stretch'
+              className={`grid ${singleCard ? 'grid-cols-1' : 'grid-cols-2'} gap-4 ${
+                hasMetrics || singleCard ? 'items-start' : 'flex-1 min-h-0 items-stretch'
               }`}
             >
               {activeSlide.cards.slice(0, 4).map((card, idx) => (
@@ -279,11 +281,12 @@ export function SlideCanvas({
   onSelectSlide,
   onUpdateSpeakerNotes,
   onSyncSlides,
+  onResetSlide,
 }: SlideCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const lightboxRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.75);
-  const [lightboxScale, setLightboxScale] = useState(0.8);
+  const [lightboxState, setLightboxState] = useState({ scale: 0.8, rotated: false });
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   const slides = project.slides;
@@ -310,15 +313,22 @@ export function SlideCanvas({
     const el = lightboxRef.current;
     if (!el) return;
 
-    const updateLightboxScale = () => {
-      const availW = el.clientWidth - 24;
-      const availH = el.clientHeight - 24;
+    const updateLightboxLayout = () => {
+      const availW = el.clientWidth - 20;
+      const availH = el.clientHeight - 20;
       if (availW <= 0 || availH <= 0) return;
-      setLightboxScale(Math.min(availW / STAGE_WIDTH, availH / STAGE_HEIGHT, 1.35));
+      const shouldRotate = availH > availW && availW < 768;
+      if (shouldRotate) {
+        const nextScale = Math.min(availH / STAGE_WIDTH, availW / STAGE_HEIGHT, 1.35);
+        setLightboxState({ scale: nextScale, rotated: true });
+      } else {
+        const nextScale = Math.min(availW / STAGE_WIDTH, availH / STAGE_HEIGHT, 1.35);
+        setLightboxState({ scale: nextScale, rotated: false });
+      }
     };
 
-    updateLightboxScale();
-    const observer = new ResizeObserver(updateLightboxScale);
+    updateLightboxLayout();
+    const observer = new ResizeObserver(updateLightboxLayout);
     observer.observe(el);
     return () => observer.disconnect();
   }, [fullscreenOpen]);
@@ -371,23 +381,40 @@ export function SlideCanvas({
   const scaledHeight = Math.round(STAGE_HEIGHT * scale);
   const scaledWidth = Math.round(STAGE_WIDTH * scale);
 
+  const lightboxBoxW = Math.round(
+    (lightboxState.rotated ? STAGE_HEIGHT : STAGE_WIDTH) * lightboxState.scale
+  );
+  const lightboxBoxH = Math.round(
+    (lightboxState.rotated ? STAGE_WIDTH : STAGE_HEIGHT) * lightboxState.scale
+  );
+
   return (
     <div className="flex-1 overflow-y-auto bg-[#F4F4F5] p-4 sm:p-6">
       <div className="max-w-[960px] mx-auto space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-[13px] font-medium text-[#5F5F68]">
               Slide {safeIndex + 1} dari {slides.length}
             </span>
             <button
               type="button"
               onClick={onSyncSlides}
-              title="Sinkronkan bab baru ke slide tanpa menimpa slide yang sudah diedit"
+              title="Sinkronkan bab baru ke slide tanpa menimpa slide buatan tangan"
               className="min-h-[32px] px-2.5 rounded-[6px] bg-white hover:bg-[#FAFAFA] border border-[#E4E4E7] text-[#18181B] text-[12px] font-medium inline-flex items-center gap-1.5"
             >
               <IconSync size={14} className="text-[#5F5F68]" />
               <span>Sinkronkan</span>
             </button>
+            {activeSlide.manuallyEdited && (
+              <button
+                type="button"
+                onClick={() => onResetSlide(activeSlide.id)}
+                title="Perbarui ulang slide ini agar kembali mengikuti isi bab laporan"
+                className="min-h-[32px] px-2.5 rounded-[6px] bg-white hover:bg-[#FAFAFA] border border-[#E4E4E7] text-[#5F5F68] hover:text-[#18181B] text-[12px] font-medium"
+              >
+                Reset slide dari bab
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -455,7 +482,7 @@ export function SlideCanvas({
             </div>
           </div>
           <p className="lg:hidden text-[12px] text-[#5F5F68] mt-2">
-            Ketuk slide untuk membuka tampilan layar penuh.
+            Ketuk slide untuk layar penuh (otomatis diputar mendatar di ponsel).
           </p>
         </div>
 
@@ -543,12 +570,12 @@ export function SlideCanvas({
 
           <div
             ref={lightboxRef}
-            className="flex-1 flex items-center justify-center p-3 overflow-hidden"
+            className="flex-1 flex items-center justify-center p-2.5 overflow-hidden"
           >
             <div
               style={{
-                width: `${Math.round(STAGE_WIDTH * lightboxScale)}px`,
-                height: `${Math.round(STAGE_HEIGHT * lightboxScale)}px`,
+                width: `${lightboxBoxW}px`,
+                height: `${lightboxBoxH}px`,
               }}
               className="relative shrink-0"
             >
@@ -556,14 +583,16 @@ export function SlideCanvas({
                 style={{
                   width: `${STAGE_WIDTH}px`,
                   height: `${STAGE_HEIGHT}px`,
-                  transform: `scale(${lightboxScale})`,
-                  transformOrigin: 'top left',
+                  transform: lightboxState.rotated
+                    ? `translate(-50%, -50%) rotate(90deg) scale(${lightboxState.scale})`
+                    : `translate(-50%, -50%) scale(${lightboxState.scale})`,
+                  transformOrigin: 'center center',
                   backgroundColor: palette.bg,
                   borderColor: palette.border,
                   color: palette.textPrimary,
                   borderRadius: `${theme.radiusOuter}px`,
                 }}
-                className="border shadow-2xl flex flex-col justify-between overflow-hidden"
+                className="absolute top-1/2 left-1/2 border shadow-2xl flex flex-col justify-between overflow-hidden"
               >
                 <SlideStageContent
                   project={project}
