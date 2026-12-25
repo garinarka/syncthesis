@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExportModal } from './components/ExportModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { NewProjectModal } from './components/NewProjectModal';
@@ -19,6 +19,21 @@ import { ReportPresetId, ReportSection, SyncThesisProject } from './types/projec
 import { loadSavedProject, saveProjectToStorage } from './utils/storage';
 import { runViewTransition } from './utils/viewTransition';
 
+type UndoEntry =
+  | {
+      kind: 'restore-section';
+      section: ReportSection;
+      index: number;
+      label: string;
+    }
+  | {
+      kind: 'snapshot';
+      project: SyncThesisProject;
+      label: string;
+    };
+
+const MAX_UNDO_STEPS = 30;
+
 export function App() {
   const [project, setProject] = useState<SyncThesisProject>(
     () => loadSavedProject() || COFFEE_STUDY_DEMO
@@ -32,12 +47,20 @@ export function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [savedLabel, setSavedLabel] = useState('Tersimpan');
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const latestProjectRef = useRef<SyncThesisProject>(project);
+  latestProjectRef.current = project;
 
   const gates = useMemo(() => runAllQualityGates(project), [project]);
 
-  const showToast = (msg: Omit<ToastMessage, 'id'>, durationMs = 4500) => {
+  const persistImmediately = useCallback((nextProject: SyncThesisProject) => {
+    const ok = saveProjectToStorage(nextProject);
+    setSavedLabel(ok ? 'Tersimpan' : 'Gagal menyimpan');
+  }, []);
+
+  const showToast = useCallback((msg: Omit<ToastMessage, 'id'>, durationMs = 4500) => {
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -45,16 +68,81 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
     }, durationMs);
-  };
+  }, []);
+
+  const pushUndo = useCallback((entry: UndoEntry) => {
+    setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), entry]);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      const rest = prev.slice(0, -1);
+
+      if (last.kind === 'restore-section') {
+        const current = latestProjectRef.current;
+        const alreadyPresent = current.sections.some((s) => s.id === last.section.id);
+        if (!alreadyPresent) {
+          const nextSections = [...current.sections];
+          const insertAt = Math.min(last.index, nextSections.length);
+          nextSections.splice(insertAt, 0, last.section);
+          const restored: SyncThesisProject = {
+            ...current,
+            sections: nextSections,
+            updatedAt: new Date().toISOString(),
+          };
+          setProject(restored);
+          persistImmediately(restored);
+          setActiveSectionId(last.section.id);
+        }
+      } else {
+        setProject(last.project);
+        persistImmediately(last.project);
+        setActiveSectionId(last.project.sections[0]?.id || '');
+      }
+
+      showToast({ text: `Dibatalkan: ${last.label}` }, 2600);
+      return rest;
+    });
+  }, [persistImmediately, showToast]);
 
   useEffect(() => {
     setSavedLabel('Menyimpan...');
     const timer = window.setTimeout(() => {
-      const ok = saveProjectToStorage(project);
-      setSavedLabel(ok ? 'Tersimpan' : 'Gagal menyimpan');
-    }, 350);
+      persistImmediately(project);
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [project]);
+  }, [project, persistImmediately]);
+
+  useEffect(() => {
+    const flushNow = () => {
+      saveProjectToStorage(latestProjectRef.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (undoStack.length > 0) {
+        e.preventDefault();
+        handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoStack.length, handleUndo]);
 
   const activeSection =
     project.sections.find((s) => s.id === activeSectionId) || project.sections[0];
@@ -74,9 +162,11 @@ export function App() {
   const handleSelectSection = (id: string) => {
     setActiveSectionId(id);
     if (viewMode === 'slides') {
-      const secIdx = project.sections.findIndex((s) => s.id === id);
-      if (secIdx >= 0 && secIdx + 1 < project.slides.length) {
-        runViewTransition(() => setActiveSlideIndex(secIdx + 1));
+      const slideIdx = project.slides.findIndex(
+        (sl) => sl.sourceSectionId === id || sl.id === `slide-${id}`
+      );
+      if (slideIdx >= 0) {
+        runViewTransition(() => setActiveSlideIndex(slideIdx));
       }
     }
   };
@@ -93,12 +183,16 @@ export function App() {
   };
 
   const handleAddSection = () => {
+    const previous = project;
     const nextSec = createCustomSection(project.sections.length + 1, 'Bagian Baru');
-    setProject((prev) => ({
-      ...prev,
-      sections: [...prev.sections, nextSec],
+    const nextProject: SyncThesisProject = {
+      ...project,
+      sections: [...project.sections, nextSec],
       updatedAt: new Date().toISOString(),
-    }));
+    };
+    pushUndo({ kind: 'snapshot', project: previous, label: 'tambah bab' });
+    setProject(nextProject);
+    persistImmediately(nextProject);
     setActiveSectionId(nextSec.id);
     setViewMode('write');
     showToast({ text: 'Bab baru ditambahkan.' }, 2500);
@@ -106,30 +200,36 @@ export function App() {
 
   const handleDeleteSection = (id: string) => {
     if (project.sections.length <= 1) return;
-    const previousSnapshot = project;
-    const target = project.sections.find((s) => s.id === id);
+    const idx = project.sections.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const target = project.sections[idx];
     const remaining = project.sections.filter((s) => s.id !== id);
-    setProject({
+    const nextProject: SyncThesisProject = {
       ...project,
       sections: remaining,
       updatedAt: new Date().toISOString(),
+    };
+
+    pushUndo({
+      kind: 'restore-section',
+      section: target,
+      index: idx,
+      label: `hapus "${target.title || 'Bagian'}"`,
     });
+    setProject(nextProject);
+    persistImmediately(nextProject);
     if (activeSectionId === id) {
       setActiveSectionId(remaining[0]?.id || '');
     }
     showToast({
-      text: `Bab "${target?.title || 'Bagian'}" dihapus.`,
+      text: `Bab "${target.title || 'Bagian'}" dihapus.`,
       actionLabel: 'Urungkan',
-      onAction: () => {
-        setProject(previousSnapshot);
-        setActiveSectionId(id);
-        setToast(null);
-      },
+      onAction: handleUndo,
     });
   };
 
   const handleCreateFromPreset = (presetId: ReportPresetId) => {
-    const previousSnapshot = project;
+    const previous = project;
     const nextSections = buildSectionsFromPreset(presetId);
     const nextSlides = syncSlidesFromSections(
       nextSections,
@@ -150,43 +250,40 @@ export function App() {
       slides: nextSlides,
       updatedAt: new Date().toISOString(),
     };
+    pushUndo({ kind: 'snapshot', project: previous, label: 'ganti template' });
     runViewTransition(() => {
       setProject(nextProject);
       setActiveSectionId(nextSections[0]?.id || '');
       setActiveSlideIndex(0);
       setViewMode('write');
     });
+    persistImmediately(nextProject);
     showToast({
       text: 'Template baru diterapkan.',
       actionLabel: 'Urungkan',
-      onAction: () => {
-        setProject(previousSnapshot);
-        setActiveSectionId(previousSnapshot.sections[0]?.id || '');
-        setToast(null);
-      },
+      onAction: handleUndo,
     });
   };
 
   const handleLoadDemo = (demo: SyncThesisProject) => {
-    const previousSnapshot = project;
+    const previous = project;
+    pushUndo({ kind: 'snapshot', project: previous, label: 'buka contoh proyek' });
     runViewTransition(() => {
       setProject(demo);
       setActiveSectionId(demo.sections[0]?.id || '');
       setActiveSlideIndex(0);
       setViewMode('slides');
     });
+    persistImmediately(demo);
     showToast({
       text: 'Contoh proyek dibuka.',
       actionLabel: 'Urungkan',
-      onAction: () => {
-        setProject(previousSnapshot);
-        setActiveSectionId(previousSnapshot.sections[0]?.id || '');
-        setToast(null);
-      },
+      onAction: handleUndo,
     });
   };
 
   const handleSyncSlides = () => {
+    const previous = project;
     const synced = syncSlidesFromSections(
       project.sections,
       project.metadata.title,
@@ -194,41 +291,49 @@ export function App() {
       project.theme.rhythm,
       project.slides
     );
+    const nextProject: SyncThesisProject = {
+      ...project,
+      slides: synced,
+      updatedAt: new Date().toISOString(),
+    };
+    pushUndo({ kind: 'snapshot', project: previous, label: 'sinkronkan slide' });
     runViewTransition(() => {
-      setProject({
-        ...project,
-        slides: synced,
-        updatedAt: new Date().toISOString(),
-      });
+      setProject(nextProject);
       setActiveSlideIndex(0);
     });
-    showToast({ text: 'Slide disinkronkan. Catatan pembicara tetap tersimpan.' }, 3000);
+    persistImmediately(nextProject);
+    showToast({
+      text: 'Slide disinkronkan. Slide yang diedit manual tetap dipertahankan.',
+      actionLabel: 'Urungkan',
+      onAction: handleUndo,
+    });
   };
 
   const handleUpdateSpeakerNotes = (slideId: string, notes: string) => {
     setProject((prev) => ({
       ...prev,
       slides: prev.slides.map((s) =>
-        s.id === slideId ? { ...s, speakerNotes: notes } : s
+        s.id === slideId ? { ...s, speakerNotes: notes, manuallyEdited: true } : s
       ),
     }));
   };
 
   const handleAutoCleanSlop = () => {
-    setProject((prev) => ({
-      ...prev,
+    const previous = project;
+    const nextProject: SyncThesisProject = {
+      ...project,
       metadata: {
-        ...prev.metadata,
-        title: sanitizeSlopText(prev.metadata.title),
-        subtitle: sanitizeSlopText(prev.metadata.subtitle),
+        ...project.metadata,
+        title: sanitizeSlopText(project.metadata.title),
+        subtitle: sanitizeSlopText(project.metadata.subtitle),
       },
-      sections: prev.sections.map((s) => ({
+      sections: project.sections.map((s) => ({
         ...s,
         title: sanitizeSlopText(s.title),
         body: sanitizeSlopText(s.body),
         bullets: s.bullets?.map(sanitizeSlopText),
       })),
-      slides: prev.slides.map((sl) => ({
+      slides: project.slides.map((sl) => ({
         ...sl,
         actionTitle: sanitizeSlopText(sl.actionTitle),
         subtitle: sl.subtitle ? sanitizeSlopText(sl.subtitle) : undefined,
@@ -240,8 +345,15 @@ export function App() {
         })),
       })),
       updatedAt: new Date().toISOString(),
-    }));
-    showToast({ text: 'Gaya bahasa dirapikan.' }, 2500);
+    };
+    pushUndo({ kind: 'snapshot', project: previous, label: 'rapikan gaya bahasa' });
+    setProject(nextProject);
+    persistImmediately(nextProject);
+    showToast({
+      text: 'Gaya bahasa dirapikan.',
+      actionLabel: 'Urungkan',
+      onAction: handleUndo,
+    });
   };
 
   return (
@@ -258,9 +370,10 @@ export function App() {
         viewMode={viewMode}
         inspectorOpen={inspectorOpen}
         savedLabel={savedLabel}
+        canUndo={undoStack.length > 0}
+        onUndo={handleUndo}
         onChangeView={handleChangeView}
         onToggleInspector={() => setInspectorOpen((prev) => !prev)}
-        onSyncSlides={handleSyncSlides}
         onOpenNewProject={() => setNewProjectOpen(true)}
         onOpenExport={() => setExportOpen(true)}
       />
@@ -347,7 +460,10 @@ export function App() {
         {inspectorOpen && (
           <InspectorPanel
             project={project}
-            onChangeProject={(next) => runViewTransition(() => setProject(next))}
+            onChangeProject={(next) => {
+              runViewTransition(() => setProject(next));
+              persistImmediately(next);
+            }}
             onClose={() => setInspectorOpen(false)}
           />
         )}

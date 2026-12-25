@@ -77,9 +77,11 @@ export const COFFEE_STUDY_DEMO: SyncThesisProject = {
       kicker: 'Manajemen Strategik',
       speakerNotes: 'Pembicara 1 membuka presentasi, memperkenalkan tim, dan menjelaskan konteks studi kasus kedai kopi lokal.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
     {
       id: 'kopi-slide-2',
+      sourceSectionId: 'kopi-bab-2',
       index: 2,
       layout: 'kpi-strip',
       themeSurface: 'light',
@@ -103,9 +105,11 @@ export const COFFEE_STUDY_DEMO: SyncThesisProject = {
       ],
       speakerNotes: 'Soroti perbedaan antara 100 cup/hari yang merugi dan 500 cup/hari sebagai target profit sehat.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
     {
       id: 'kopi-slide-3',
+      sourceSectionId: 'kopi-bab-3',
       index: 3,
       layout: 'split-cards',
       themeSurface: 'dark',
@@ -131,6 +135,7 @@ export const COFFEE_STUDY_DEMO: SyncThesisProject = {
       ],
       speakerNotes: 'Tutup presentasi dengan 4 langkah konkret yang langsung dapat dieksekusi dalam 12 bulan ke depan.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
   ],
   references: [
@@ -260,9 +265,11 @@ void inorder(Node* root) {
       kicker: 'Praktikum Struktur Data',
       speakerNotes: 'Perkenalkan tujuan praktikum BST dan alasan penggunaan pointer rekursif dalam C++.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
     {
       id: 'bst-slide-2',
+      sourceSectionId: 'bst-sec-2',
       index: 2,
       layout: 'code-walkthrough',
       themeSurface: 'dark',
@@ -295,9 +302,11 @@ bool searchNode(Node* root, int target) {
       },
       speakerNotes: 'Jelaskan bagaimana perbandingan key < root->key membelah cabang pencarian setiap langkah.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
     {
       id: 'bst-slide-3',
+      sourceSectionId: 'bst-sec-3',
       index: 3,
       layout: 'kpi-strip',
       themeSurface: 'light',
@@ -321,6 +330,7 @@ bool searchNode(Node* root, int target) {
       ],
       speakerNotes: 'Tutup dengan membandingkan BST standar melawan AVL Tree sebagai pengembangan lanjutan.',
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      manuallyEdited: true,
     },
   ],
   references: [

@@ -195,12 +195,21 @@ export const REPORT_PRESETS: Record<ReportPresetId, ReportPresetDefinition> = {
   },
 };
 
+export function trimAtWordBoundary(text: string, maxLen: number): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cutoff = lastSpace > Math.floor(maxLen * 0.6) ? lastSpace : maxLen;
+  return `${slice.slice(0, cutoff).replace(/[,;:.]+$/, '')}...`;
+}
+
 export function createCustomSection(index: number, title = 'Bagian Baru'): ReportSection {
   return {
     id: `sec-custom-${Date.now()}-${index}`,
     code: `${index}.`,
     title,
-    body: 'Tulis uraian analisis, data pengamatan, atau argumen utama untuk bagian ini.',
+    body: '',
     bullets: [],
   };
 }
@@ -244,56 +253,123 @@ export function syncSlidesFromSections(
     return idx % 2 === 0 ? 'dark' : 'light';
   };
 
-  const existingById = new Map(existingSlides.map((s) => [s.id, s]));
   const existingCover = existingSlides.find((s) => s.layout === 'cover');
+  const existingBySection = new Map<string, SlideItem>();
+  for (const s of existingSlides) {
+    if (s.sourceSectionId) {
+      existingBySection.set(s.sourceSectionId, s);
+    }
+    if (s.id.startsWith('slide-')) {
+      existingBySection.set(s.id.replace(/^slide-/, ''), s);
+    }
+  }
 
   const slides: SlideItem[] = [
-    {
-      id: existingCover?.id || 'slide-cover',
-      index: 1,
-      layout: 'cover',
-      themeSurface: getSurface(0),
-      actionTitle: title,
-      subtitle,
-      kicker: existingCover?.kicker || 'Presentasi',
-      speakerNotes:
-        existingCover?.speakerNotes?.trim() ||
-        `Perkenalan topik ${title} dan ruang lingkup presentasi.`,
-      morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
-    },
+    existingCover?.manuallyEdited
+      ? {
+          ...existingCover,
+          index: 1,
+          themeSurface: getSurface(0),
+        }
+      : {
+          id: existingCover?.id || 'slide-cover',
+          index: 1,
+          layout: 'cover',
+          themeSurface: getSurface(0),
+          actionTitle: title,
+          subtitle,
+          kicker: existingCover?.kicker || 'Presentasi',
+          speakerNotes:
+            existingCover?.speakerNotes?.trim() ||
+            `Perkenalan topik ${title} dan ruang lingkup presentasi.`,
+          morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+        },
   ];
 
-  sections.forEach((sec, idx) => {
-    const hasCode = Boolean(sec.codeBlocks && sec.codeBlocks.length > 0);
-    const hasBullets = Boolean(sec.bullets && sec.bullets.length > 0);
-    const slideIdx = idx + 2;
-    const expectedId = `slide-${sec.id}`;
-    const prev = existingById.get(expectedId) || existingSlides[idx + 1];
+  sections.forEach((sec) => {
+    const prev = existingBySection.get(sec.id);
 
+    if (prev?.manuallyEdited) {
+      const nextIdx = slides.length + 1;
+      slides.push({
+        ...prev,
+        index: nextIdx,
+        themeSurface: getSurface(nextIdx - 1),
+      });
+      return;
+    }
+
+    const hasCode = Boolean(sec.codeBlocks && sec.codeBlocks.length > 0);
+    const validBullets = (sec.bullets || []).filter((b) => b.trim().length > 0);
+
+    if (hasCode) {
+      const nextIdx = slides.length + 1;
+      slides.push({
+        id: `slide-${sec.id}`,
+        sourceSectionId: sec.id,
+        index: nextIdx,
+        layout: 'code-walkthrough',
+        themeSurface: getSurface(nextIdx - 1),
+        actionTitle: sec.title || 'Implementasi Kode',
+        subtitle: trimAtWordBoundary(sec.body, 150),
+        kicker: sec.code,
+        codeSnippet: sec.codeBlocks![0],
+        speakerNotes:
+          prev?.speakerNotes?.trim() ||
+          `Jelaskan inti dari ${sec.code} ${sec.title}: ${trimAtWordBoundary(sec.body, 180)}`,
+        morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+      });
+      return;
+    }
+
+    if (validBullets.length > 0) {
+      const chunkSize = 4;
+      for (let offset = 0; offset < validBullets.length; offset += chunkSize) {
+        const chunk = validBullets.slice(offset, offset + chunkSize);
+        const pageNum = Math.floor(offset / chunkSize) + 1;
+        const nextIdx = slides.length + 1;
+        slides.push({
+          id: pageNum === 1 ? `slide-${sec.id}` : `slide-${sec.id}-p${pageNum}`,
+          sourceSectionId: sec.id,
+          index: nextIdx,
+          layout: 'split-cards',
+          themeSurface: getSurface(nextIdx - 1),
+          actionTitle: pageNum === 1 ? sec.title : `${sec.title} (lanjutan ${pageNum})`,
+          subtitle: pageNum === 1 ? trimAtWordBoundary(sec.body, 150) : undefined,
+          kicker: sec.code,
+          cards: chunk.map((b, bIdx) => ({
+            title: `Poin ${offset + bIdx + 1}`,
+            body: b,
+          })),
+          speakerNotes:
+            (pageNum === 1 ? prev?.speakerNotes?.trim() : '') ||
+            `Uraikan poin ${offset + 1} sampai ${offset + chunk.length} dari ${sec.title}.`,
+          morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
+        });
+      }
+      return;
+    }
+
+    const nextIdx = slides.length + 1;
     slides.push({
-      id: expectedId,
-      index: slideIdx,
-      layout: hasCode ? 'code-walkthrough' : hasBullets ? 'split-cards' : 'kpi-strip',
-      themeSurface: getSurface(idx + 1),
-      actionTitle: sec.title,
-      subtitle: sec.body.slice(0, 140),
+      id: `slide-${sec.id}`,
+      sourceSectionId: sec.id,
+      index: nextIdx,
+      layout: 'kpi-strip',
+      themeSurface: getSurface(nextIdx - 1),
+      actionTitle: sec.title || 'Ringkasan Bagian',
+      subtitle: trimAtWordBoundary(sec.body, 150),
       kicker: sec.code,
       metrics: prev?.metrics,
-      cards: hasBullets
-        ? sec.bullets!.slice(0, 4).map((b, bIdx) => ({
-            title: `Poin ${bIdx + 1}`,
-            body: b,
-          }))
-        : [
-            {
-              title: sec.code,
-              body: sec.body,
-            },
-          ],
-      codeSnippet: hasCode ? sec.codeBlocks![0] : undefined,
+      cards: [
+        {
+          title: sec.code || 'Ringkasan',
+          body: sec.body.trim() || 'Belum ada uraian pada bagian ini.',
+        },
+      ],
       speakerNotes:
         prev?.speakerNotes?.trim() ||
-        `Jelaskan inti dari ${sec.code} ${sec.title}: ${sec.body}`,
+        `Jelaskan inti dari ${sec.code} ${sec.title}.`,
       morphAnchors: ['!!brand_wordmark', '!!accent_rail', '!!page_counter'],
     });
   });

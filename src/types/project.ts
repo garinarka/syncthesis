@@ -110,6 +110,8 @@ export interface SlideItem {
   codeSnippet?: CodeBlockItem;
   speakerNotes: string;
   morphAnchors: string[];
+  manuallyEdited?: boolean;
+  sourceSectionId?: string;
 }
 
 export interface ReferenceItem {
