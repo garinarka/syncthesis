@@ -246,6 +246,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#F4F4F5] text-[#18181B] flex flex-col">
+      <a
+        href="#main-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-[6px] focus:bg-[#2447D8] focus:text-white focus:text-[13px] focus:font-medium"
+      >
+        Lewati ke isi utama
+      </a>
+
       <TopNav
         project={project}
         viewMode={viewMode}
@@ -258,7 +265,11 @@ export function App() {
         onOpenExport={() => setExportOpen(true)}
       />
 
-      <div className="lg:hidden border-b border-[#E4E4E7] bg-white px-4 py-2 flex items-center justify-between gap-2">
+      <div
+        role="tablist"
+        aria-label="Navigasi tampilan ponsel"
+        className="lg:hidden border-b border-[#E4E4E7] bg-white px-4 py-2 flex items-center justify-between gap-2"
+      >
         <div className="grid grid-cols-3 bg-[#F4F4F5] border border-[#E4E4E7] rounded-[6px] p-0.5 flex-1">
           {(
             [
@@ -270,6 +281,8 @@ export function App() {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={viewMode === tab.id}
               onClick={() => handleChangeView(tab.id)}
               className={`py-1.5 text-[13px] font-medium rounded-[5px] ${
                 viewMode === tab.id
@@ -296,7 +309,11 @@ export function App() {
           />
         </div>
 
-        <main className="flex-1 min-w-0 flex flex-col xl:flex-row min-h-0">
+        <main
+          id="main-workspace"
+          tabIndex={-1}
+          className="flex-1 min-w-0 flex flex-col xl:flex-row min-h-0 focus:outline-none"
+        >
           {viewMode === 'write' && activeSection && (
             <SectionEditor section={activeSection} onUpdate={handleUpdateSection} />
           )}
@@ -307,6 +324,7 @@ export function App() {
               activeSlideIndex={activeSlideIndex}
               onSelectSlide={handleSelectSlide}
               onUpdateSpeakerNotes={handleUpdateSpeakerNotes}
+              onSyncSlides={handleSyncSlides}
             />
           )}
 
@@ -319,6 +337,7 @@ export function App() {
                 activeSlideIndex={activeSlideIndex}
                 onSelectSlide={handleSelectSlide}
                 onUpdateSpeakerNotes={handleUpdateSpeakerNotes}
+                onSyncSlides={handleSyncSlides}
               />
               <ReportPreview project={project} />
             </div>

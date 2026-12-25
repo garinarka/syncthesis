@@ -8,7 +8,7 @@ import {
   ScrollText,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   exportLatexSource,
   exportPresenterScriptMarkdown,
@@ -35,28 +35,44 @@ function slugify(text: string): string {
 
 export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [exportError, setExportError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const baseName = slugify(project.metadata.title);
 
   const handlePptx = async () => {
+    setExportError('');
     setBusyKey('pptx');
     try {
       const { exportPptxBlob } = await import('../core/exporters/pptxExporter');
       const blob = await exportPptxBlob(project);
       saveAs(blob, `${baseName}_Slide.pptx`);
+    } catch {
+      setExportError('Gagal membuat file PowerPoint. Pastikan minimal ada 1 slide lalu coba lagi.');
     } finally {
       setBusyKey(null);
     }
   };
 
   const handleDocx = async () => {
+    setExportError('');
     setBusyKey('docx');
     try {
       const { exportDocxBlob } = await import('../core/exporters/docxExporter');
       const blob = await exportDocxBlob(project);
       saveAs(blob, `${baseName}_Laporan.docx`);
+    } catch {
+      setExportError('Gagal membuat file Word. Periksa isi bab laporan lalu coba lagi.');
     } finally {
       setBusyKey(null);
     }
@@ -85,31 +101,51 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/35 flex items-center justify-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+      className="fixed inset-0 z-50 bg-black/35 flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="animate-modal-in bg-white border border-[#E4E4E7] rounded-[10px] max-w-lg w-full p-6 shadow-xl space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-[18px] font-semibold text-[#18181B]">Unduh Dokumen & Slide</h2>
+            <h2 id="export-modal-title" className="text-[18px] font-semibold text-[#18181B]">
+              Unduh Dokumen & Slide
+            </h2>
             <p className="text-[13px] text-[#5F5F68] mt-1">
-              Semua berkas diproses langsung di perangkat Anda tanpa diunggah ke mana pun.
+              Semua berkas diproses langsung di perangkat Anda. Tekan Esc untuk menutup.
             </p>
           </div>
           <button
             type="button"
             aria-label="Tutup dialog ekspor"
             onClick={onClose}
-            className="p-1.5 rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {exportError && (
+          <div
+            role="alert"
+            className="text-[13px] text-red-700 bg-red-50 border border-red-200 rounded-[6px] px-3 py-2"
+          >
+            {exportError}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             disabled={busyKey !== null}
             onClick={handlePptx}
-            className="text-left p-3.5 rounded-[8px] border border-[#2447D8]/40 bg-[#F8FAFF] hover:border-[#2447D8] disabled:opacity-50"
+            style={{ animationDelay: '0ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#2447D8]/40 bg-[#F8FAFF] hover:border-[#2447D8] disabled:opacity-50"
           >
             <div className="flex items-center gap-2 text-[#2447D8] font-semibold text-[14px]">
               <Presentation className="w-4 h-4" />
@@ -124,7 +160,8 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             type="button"
             disabled={busyKey !== null}
             onClick={handleDocx}
-            className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8] disabled:opacity-50"
+            style={{ animationDelay: '40ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8] disabled:opacity-50"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
               <FileText className="w-4 h-4 text-[#2447D8]" />
@@ -138,7 +175,8 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
+            style={{ animationDelay: '80ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
               <Printer className="w-4 h-4 text-[#5F5F68]" />
@@ -152,7 +190,8 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
           <button
             type="button"
             onClick={handleLatex}
-            className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
+            style={{ animationDelay: '120ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
               <FileCode2 className="w-4 h-4 text-[#5F5F68]" />
@@ -166,7 +205,8 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
           <button
             type="button"
             onClick={handleMarkdown}
-            className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
+            style={{ animationDelay: '160ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
               <FileSpreadsheet className="w-4 h-4 text-[#5F5F68]" />
@@ -180,7 +220,8 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
           <button
             type="button"
             onClick={handleScript}
-            className="text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
+            style={{ animationDelay: '200ms' }}
+            className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
               <ScrollText className="w-4 h-4 text-[#5F5F68]" />

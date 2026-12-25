@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Code2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Code2, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { resolveActiveTheme } from '../core/themes/topicThemes';
 import { SlideItem, SyncThesisProject, ThemePalette } from '../types/project';
@@ -8,6 +8,7 @@ interface SlideCanvasProps {
   activeSlideIndex: number;
   onSelectSlide: (idx: number) => void;
   onUpdateSpeakerNotes: (slideId: string, notes: string) => void;
+  onSyncSlides: () => void;
 }
 
 const STAGE_WIDTH = 960;
@@ -25,9 +26,13 @@ export function SlideCanvas({
   activeSlideIndex,
   onSelectSlide,
   onUpdateSpeakerNotes,
+  onSyncSlides,
 }: SlideCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.75);
+
+  const slides = project.slides;
+  const safeIndex = Math.min(Math.max(0, activeSlideIndex), Math.max(0, slides.length - 1));
 
   useEffect(() => {
     const el = hostRef.current;
@@ -36,8 +41,7 @@ export function SlideCanvas({
     const updateScale = () => {
       const availW = el.clientWidth;
       if (availW <= 0) return;
-      const next = Math.min(1, availW / STAGE_WIDTH);
-      setScale(next);
+      setScale(Math.min(1, availW / STAGE_WIDTH));
     };
 
     updateScale();
@@ -46,15 +50,42 @@ export function SlideCanvas({
     return () => observer.disconnect();
   }, []);
 
-  const slides = project.slides;
-  const safeIndex = Math.min(Math.max(0, activeSlideIndex), Math.max(0, slides.length - 1));
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight' && safeIndex < slides.length - 1) {
+        e.preventDefault();
+        onSelectSlide(safeIndex + 1);
+      } else if (e.key === 'ArrowLeft' && safeIndex > 0) {
+        e.preventDefault();
+        onSelectSlide(safeIndex - 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [safeIndex, slides.length, onSelectSlide]);
+
   const activeSlide = slides[safeIndex];
   const theme = resolveActiveTheme(project.theme);
 
   if (!activeSlide) {
     return (
-      <div className="p-8 text-[14px] text-[#5F5F68]">
-        Belum ada slide. Klik Sinkronkan untuk membuat slide dari isi laporan.
+      <div className="flex-1 flex items-center justify-center p-6 bg-[#F4F4F5]">
+        <div className="bg-white border border-[#E4E4E7] rounded-[10px] p-6 max-w-sm text-center space-y-3">
+          <h2 className="text-[16px] font-semibold text-[#18181B]">Belum ada slide</h2>
+          <p className="text-[13px] text-[#5F5F68]">
+            Susun slide otomatis dari daftar bab laporan yang sudah Anda tulis.
+          </p>
+          <button
+            type="button"
+            onClick={onSyncSlides}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[#2447D8] hover:bg-[#1D3AB8] text-white text-[13px] font-medium"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Sinkronkan slide sekarang
+          </button>
+        </div>
       </div>
     );
   }
@@ -76,7 +107,7 @@ export function SlideCanvas({
               aria-label="Slide sebelumnya"
               disabled={safeIndex === 0}
               onClick={() => onSelectSlide(safeIndex - 1)}
-              className="p-1.5 rounded-[6px] bg-white border border-[#E4E4E7] text-[#18181B] disabled:opacity-40 hover:bg-[#FAFAFA]"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] bg-white border border-[#E4E4E7] text-[#18181B] disabled:opacity-40 hover:bg-[#FAFAFA]"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -85,7 +116,7 @@ export function SlideCanvas({
               aria-label="Slide berikutnya"
               disabled={safeIndex === slides.length - 1}
               onClick={() => onSelectSlide(safeIndex + 1)}
-              className="p-1.5 rounded-[6px] bg-white border border-[#E4E4E7] text-[#18181B] disabled:opacity-40 hover:bg-[#FAFAFA]"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] bg-white border border-[#E4E4E7] text-[#18181B] disabled:opacity-40 hover:bg-[#FAFAFA]"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -112,9 +143,9 @@ export function SlideCanvas({
             >
               {activeSlide.layout === 'cover' ? (
                 <div className="flex-1 px-12 py-10 grid grid-cols-12 gap-8 items-center">
-                  <div className="col-span-8 flex flex-col gap-4">
+                  <div className="col-span-8 flex flex-col gap-4 min-w-0">
                     <div
-                      className="slide-brand text-[14px] font-medium"
+                      className="slide-brand text-[14px] font-medium truncate"
                       style={{ color: palette.textSecondary }}
                     >
                       {project.metadata.course} / {project.metadata.institution}
@@ -123,12 +154,12 @@ export function SlideCanvas({
                       className="slide-rail w-14 h-1 rounded-full"
                       style={{ backgroundColor: palette.accent }}
                     />
-                    <h2 className="slide-title text-[34px] font-bold leading-[1.18] tracking-tight">
+                    <h2 className="slide-title text-[34px] font-bold leading-[1.18] tracking-tight break-words line-clamp-3">
                       {activeSlide.actionTitle}
                     </h2>
                     {activeSlide.subtitle && (
                       <p
-                        className="text-[16px] leading-[1.55]"
+                        className="text-[16px] leading-[1.55] break-words line-clamp-3"
                         style={{ color: palette.textSecondary }}
                       >
                         {activeSlide.subtitle}
@@ -136,7 +167,7 @@ export function SlideCanvas({
                     )}
                     <div className="pt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-[13px]">
                       {project.metadata.authors.slice(0, 6).map((author) => (
-                        <div key={author.studentId}>
+                        <div key={author.studentId} className="truncate">
                           <span className="font-semibold">{author.name}</span>{' '}
                           <span style={{ color: palette.textSecondary }}>{author.studentId}</span>
                         </div>
@@ -153,7 +184,7 @@ export function SlideCanvas({
                     }}
                   >
                     <span
-                      className="text-[32px] font-bold tracking-tight"
+                      className="text-[32px] font-bold tracking-tight break-all"
                       style={{ color: palette.accent }}
                     >
                       {project.metadata.brandLabel || 'syncthesis'}
@@ -170,16 +201,16 @@ export function SlideCanvas({
                   </div>
                 </div>
               ) : (
-                <div className="flex-1 px-11 py-8 flex flex-col gap-5">
-                  <div className="flex items-center justify-between">
+                <div className="flex-1 px-11 py-8 flex flex-col gap-5 min-h-0">
+                  <div className="flex items-center justify-between gap-4">
                     <span
-                      className="slide-brand text-[15px] font-bold tracking-tight"
+                      className="slide-brand text-[15px] font-bold tracking-tight truncate"
                       style={{ color: palette.accent }}
                     >
                       {project.metadata.brandLabel || 'syncthesis'}
                     </span>
                     <span
-                      className="slide-counter text-[13px] font-medium"
+                      className="slide-counter text-[13px] font-medium shrink-0"
                       style={{ color: palette.textSecondary }}
                     >
                       {activeSlide.index} / {slides.length}
@@ -187,7 +218,7 @@ export function SlideCanvas({
                   </div>
 
                   <div className="space-y-2.5">
-                    <h2 className="slide-title text-[26px] font-bold leading-[1.24]">
+                    <h2 className="slide-title text-[26px] font-bold leading-[1.24] break-words line-clamp-2">
                       {activeSlide.actionTitle}
                     </h2>
                     <div
@@ -217,7 +248,7 @@ export function SlideCanvas({
                         <pre className="whitespace-pre-wrap">{activeSlide.codeSnippet.code}</pre>
                       </div>
                       <div
-                        className="col-span-4 p-4 border text-[13px] flex flex-col gap-3.5"
+                        className="col-span-4 p-4 border text-[13px] flex flex-col gap-3.5 overflow-hidden"
                         style={{
                           backgroundColor: palette.surface,
                           borderColor: palette.border,
@@ -244,7 +275,7 @@ export function SlideCanvas({
                             Contoh Input
                           </div>
                           <div
-                            className="font-mono text-[12px] mt-1"
+                            className="font-mono text-[12px] mt-1 break-words"
                             style={{ color: palette.textSecondary }}
                           >
                             {activeSlide.codeSnippet.sampleInput || '-'}
@@ -258,7 +289,7 @@ export function SlideCanvas({
                             Contoh Output
                           </div>
                           <div
-                            className="font-mono text-[12px] mt-1"
+                            className="font-mono text-[12px] mt-1 break-words"
                             style={{ color: palette.textSecondary }}
                           >
                             {activeSlide.codeSnippet.sampleOutput || '-'}
@@ -273,7 +304,7 @@ export function SlideCanvas({
                           {activeSlide.metrics.slice(0, 4).map((m, idx) => (
                             <div
                               key={idx}
-                              className="p-3.5 border"
+                              className="p-3.5 border min-w-0"
                               style={{
                                 backgroundColor: palette.surface,
                                 borderColor: palette.border,
@@ -281,19 +312,19 @@ export function SlideCanvas({
                               }}
                             >
                               <div
-                                className="text-[12px] font-medium"
+                                className="text-[12px] font-medium truncate"
                                 style={{ color: palette.textSecondary }}
                               >
                                 {m.label}
                               </div>
                               <div
-                                className="text-[22px] font-bold mt-1"
+                                className="text-[22px] font-bold mt-1 truncate"
                                 style={{ color: palette.accent }}
                               >
                                 {m.value}
                               </div>
                               <div
-                                className="text-[12px] leading-snug mt-1"
+                                className="text-[12px] leading-snug mt-1 line-clamp-2"
                                 style={{ color: palette.textSecondary }}
                               >
                                 {m.detail}
@@ -308,7 +339,7 @@ export function SlideCanvas({
                           {activeSlide.cards.slice(0, 4).map((card, idx) => (
                             <div
                               key={idx}
-                              className="p-4 border flex flex-col gap-1.5"
+                              className="p-4 border flex flex-col gap-1.5 min-w-0 overflow-hidden"
                               style={{
                                 backgroundColor: palette.surface,
                                 borderColor: palette.border,
@@ -316,12 +347,14 @@ export function SlideCanvas({
                               }}
                             >
                               <div
-                                className="text-[15px] font-semibold"
+                                className="text-[15px] font-semibold truncate"
                                 style={{ color: palette.accent }}
                               >
                                 {card.title}
                               </div>
-                              <p className="text-[14px] leading-[1.5]">{card.body}</p>
+                              <p className="text-[14px] leading-[1.5] break-words line-clamp-4">
+                                {card.body}
+                              </p>
                             </div>
                           ))}
                         </div>
@@ -374,7 +407,7 @@ export function SlideCanvas({
             value={activeSlide.speakerNotes}
             onChange={(e) => onUpdateSpeakerNotes(activeSlide.id, e.target.value)}
             placeholder="Tulis poin yang ingin disampaikan saat mempresentasikan slide ini..."
-            className="w-full rounded-[6px] border border-[#E4E4E7] bg-white px-3 py-2 text-[14px] text-[#18181B] focus:outline-none focus:border-[#2447D8] focus:ring-2 focus:ring-[#2447D8]/15"
+            className="w-full rounded-[6px] border border-[#E4E4E7] bg-white px-3 py-2 text-[14px] text-[#18181B] focus:border-[#2447D8]"
           />
         </div>
       </div>
