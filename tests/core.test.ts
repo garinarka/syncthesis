@@ -8,8 +8,12 @@ import {
   exportReportMarkdown,
 } from '../src/core/exporters';
 import { runAllQualityGates, runAntislopGate, sanitizeSlopText } from '../src/core/gates';
-import { CODING_LAB_BST_DEMO, ETER_COFFEE_DEMO } from '../src/core/sample/demoProject';
-import { buildSectionsFromPreset, REPORT_PRESETS } from '../src/core/templates/reportPresets';
+import { CODING_LAB_BST_DEMO, COFFEE_STUDY_DEMO } from '../src/core/sample/demoProject';
+import {
+  buildSectionsFromPreset,
+  REPORT_PRESETS,
+  syncSlidesFromSections,
+} from '../src/core/templates/reportPresets';
 import {
   contrastRatio,
   detectTopicTheme,
@@ -18,7 +22,9 @@ import {
 
 describe('Topic-Adaptive Design System & WCAG AA', () => {
   it('detects espresso-terracotta for coffee topics and carbon-indigo for coding topics', () => {
-    expect(detectTopicTheme('Analisis Strategik Eter Coffee Shop')).toBe('espresso-terracotta');
+    expect(detectTopicTheme('Analisis Strategik Kopi Nusantara Coffee Shop')).toBe(
+      'espresso-terracotta'
+    );
     expect(detectTopicTheme('Praktikum Struktur Data Binary Search Tree C++')).toBe('carbon-indigo');
     expect(detectTopicTheme('Analisis Keuangan dan Investasi Saham')).toBe('obsidian-emerald');
   });
@@ -33,9 +39,9 @@ describe('Topic-Adaptive Design System & WCAG AA', () => {
   });
 });
 
-describe('Quality Gates (Anti-Slop, WCAG AA, Morph)', () => {
-  it('passes all 3 quality gates on both canonical demo projects', () => {
-    for (const demo of [ETER_COFFEE_DEMO, CODING_LAB_BST_DEMO]) {
+describe('Quality Gates & Non-Destructive Sync', () => {
+  it('passes all 3 quality gates on both anonymized demo projects', () => {
+    for (const demo of [COFFEE_STUDY_DEMO, CODING_LAB_BST_DEMO]) {
       const results = runAllQualityGates(demo);
       expect(results).toHaveLength(3);
       for (const gate of results) {
@@ -44,11 +50,26 @@ describe('Quality Gates (Anti-Slop, WCAG AA, Morph)', () => {
     }
   });
 
+  it('preserves user-edited speaker notes during slide sync', () => {
+    const customNote = 'Catatan khusus pembicara yang tidak boleh hilang.';
+    const editedSlides = COFFEE_STUDY_DEMO.slides.map((s, idx) =>
+      idx === 1 ? { ...s, speakerNotes: customNote } : s
+    );
+    const synced = syncSlidesFromSections(
+      COFFEE_STUDY_DEMO.sections,
+      COFFEE_STUDY_DEMO.metadata.title,
+      COFFEE_STUDY_DEMO.metadata.subtitle,
+      'alternating',
+      editedSlides
+    );
+    expect(synced[1].speakerNotes).toBe(customNote);
+  });
+
   it('flags em dashes and buzzwords then sanitizes them cleanly', () => {
     const dirty = {
-      ...ETER_COFFEE_DEMO,
+      ...COFFEE_STUDY_DEMO,
       metadata: {
-        ...ETER_COFFEE_DEMO.metadata,
+        ...COFFEE_STUDY_DEMO.metadata,
         subtitle: 'Strategi krusial \u2014 solusi holistik dan seamless untuk bisnis.',
       },
     };
@@ -81,7 +102,7 @@ describe('Academic Presets & Multi-Format Exporters', () => {
     expect(md).toContain('bst_search.cpp');
     expect(md).toContain('O(log n)');
 
-    const script = exportPresenterScriptMarkdown(ETER_COFFEE_DEMO);
+    const script = exportPresenterScriptMarkdown(COFFEE_STUDY_DEMO);
     expect(script).toContain('# Naskah Pembicara:');
 
     const tex = exportLatexSource(CODING_LAB_BST_DEMO);
@@ -95,7 +116,7 @@ describe('Academic Presets & Multi-Format Exporters', () => {
   });
 
   it('generates a valid PPTX archive with p159:morph OOXML transition and !! anchors', async () => {
-    const buffer = await buildPptxArrayBuffer(ETER_COFFEE_DEMO);
+    const buffer = await buildPptxArrayBuffer(COFFEE_STUDY_DEMO);
     expect(buffer.byteLength).toBeGreaterThan(5000);
 
     const zip = await JSZip.loadAsync(buffer);
