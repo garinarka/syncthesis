@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDocxDocument,
   buildPptxArrayBuffer,
+  buildPrintableReportHtml,
   exportLatexSource,
   exportPresenterScriptMarkdown,
   exportReportMarkdown,
@@ -126,5 +127,43 @@ describe('Academic Presets & Multi-Format Exporters', () => {
     expect(slide2Xml).toContain('!!brand_wordmark');
     expect(slide2Xml).toContain('!!accent_rail');
     expect(slide2Xml).toContain('!!page_counter');
+  });
+});
+
+describe('Break UI & Security Extreme-Input Stress Tests', () => {
+  it('escapes HTML script injection in printable PDF HTML and special chars in LaTeX', () => {
+    const hostile = {
+      ...COFFEE_STUDY_DEMO,
+      metadata: {
+        ...COFFEE_STUDY_DEMO.metadata,
+        title: '<script>alert("xss")</script> Analisis 100% & $50 #1_test',
+      },
+    };
+
+    const html = buildPrintableReportHtml(hostile);
+    expect(html).not.toContain('<script>alert');
+    expect(html).toContain('&lt;script&gt;');
+
+    const tex = exportLatexSource(hostile);
+    expect(tex).toContain('100\\%');
+    expect(tex).toContain('\\&');
+    expect(tex).toContain('\\$50');
+    expect(tex).toContain('\\#1\\_test');
+  });
+
+  it('survives 200-character unbroken titles and empty sections without crashing', async () => {
+    const longTitle = 'A'.repeat(200);
+    const extreme = {
+      ...COFFEE_STUDY_DEMO,
+      metadata: { ...COFFEE_STUDY_DEMO.metadata, title: longTitle },
+      sections: [],
+      slides: [],
+    };
+
+    const gates = runAllQualityGates(extreme);
+    expect(gates).toHaveLength(3);
+    expect(exportReportMarkdown(extreme)).toContain(longTitle);
+    const doc = await buildDocxDocument(extreme);
+    expect(doc).toBeDefined();
   });
 });
