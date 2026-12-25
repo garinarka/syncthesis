@@ -1,4 +1,4 @@
-import { Code2, Plus, Trash2 } from 'lucide-react';
+import { IconCode, IconPlus, IconTrash } from '../icons/SyncThesisIcons';
 import { CodeBlockItem, ReportSection } from '../types/project';
 
 interface SectionEditorProps {
@@ -109,7 +109,7 @@ export function SectionEditor({ section, onUpdate }: SectionEditorProps) {
               onClick={addBullet}
               className="text-[13px] font-medium text-[#2447D8] hover:text-[#1D3AB8] flex items-center gap-1"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <IconPlus size={14} />
               Tambah poin
             </button>
           </div>
@@ -148,7 +148,7 @@ export function SectionEditor({ section, onUpdate }: SectionEditorProps) {
                     onClick={() => removeBullet(idx)}
                     className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-red-600"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <IconTrash size={16} />
                   </button>
                 </div>
               ))}
@@ -164,7 +164,7 @@ export function SectionEditor({ section, onUpdate }: SectionEditorProps) {
               onClick={addCodeBlock}
               className="text-[13px] font-medium text-[#2447D8] hover:text-[#1D3AB8] flex items-center gap-1"
             >
-              <Code2 className="w-3.5 h-3.5" />
+              <IconCode size={14} />
               Sisipkan kode
             </button>
           </div>
@@ -212,7 +212,7 @@ export function SectionEditor({ section, onUpdate }: SectionEditorProps) {
                     onClick={() => removeCodeBlock(cb.id)}
                     className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[#5F5F68] hover:bg-white hover:text-red-600 border border-transparent hover:border-[#E4E4E7]"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <IconTrash size={16} />
                   </button>
                 </div>
               </div>

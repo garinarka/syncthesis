@@ -1,13 +1,4 @@
 import { saveAs } from 'file-saver';
-import {
-  FileCode2,
-  FileSpreadsheet,
-  FileText,
-  Presentation,
-  Printer,
-  ScrollText,
-  X,
-} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   exportLatexSource,
@@ -15,6 +6,15 @@ import {
   exportReportMarkdown,
   openPrintPdfDialog,
 } from '../core/exporters/lightExporters';
+import {
+  IconClose,
+  IconLatex,
+  IconMarkdown,
+  IconPrint,
+  IconScript,
+  IconSlide,
+  IconWord,
+} from '../icons/SyncThesisIcons';
 import { SyncThesisProject } from '../types/project';
 
 interface ExportModalProps {
@@ -126,7 +126,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             onClick={onClose}
             className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
           >
-            <X className="w-4 h-4" />
+            <IconClose size={16} />
           </button>
         </div>
 
@@ -148,7 +148,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#2447D8]/40 bg-[#F8FAFF] hover:border-[#2447D8] disabled:opacity-50"
           >
             <div className="flex items-center gap-2 text-[#2447D8] font-semibold text-[14px]">
-              <Presentation className="w-4 h-4" />
+              <IconSlide size={16} />
               {busyKey === 'pptx' ? 'Menyiapkan slide...' : 'PowerPoint (.pptx)'}
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">
@@ -164,7 +164,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8] disabled:opacity-50"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
-              <FileText className="w-4 h-4 text-[#2447D8]" />
+              <IconWord size={16} className="text-[#2447D8]" />
               {busyKey === 'docx' ? 'Menyiapkan Word...' : 'Word (.docx)'}
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">
@@ -179,7 +179,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
-              <Printer className="w-4 h-4 text-[#5F5F68]" />
+              <IconPrint size={16} className="text-[#5F5F68]" />
               Cetak PDF
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">
@@ -194,7 +194,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
-              <FileCode2 className="w-4 h-4 text-[#5F5F68]" />
+              <IconLatex size={16} className="text-[#5F5F68]" />
               LaTeX (.tex)
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">
@@ -209,7 +209,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
-              <FileSpreadsheet className="w-4 h-4 text-[#5F5F68]" />
+              <IconMarkdown size={16} className="text-[#5F5F68]" />
               Markdown (.md)
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">
@@ -224,7 +224,7 @@ export function ExportModal({ project, isOpen, onClose }: ExportModalProps) {
             className="animate-card-stagger text-left p-3.5 rounded-[8px] border border-[#E4E4E7] bg-white hover:border-[#2447D8]"
           >
             <div className="flex items-center gap-2 text-[#18181B] font-semibold text-[14px]">
-              <ScrollText className="w-4 h-4 text-[#5F5F68]" />
+              <IconScript size={16} className="text-[#5F5F68]" />
               Naskah Pembicara (.md)
             </div>
             <p className="text-[12px] text-[#5F5F68] mt-1">

@@ -1,4 +1,4 @@
-import { Code2 } from 'lucide-react';
+import { IconCode } from '../icons/SyncThesisIcons';
 import { REPORT_PRESETS } from '../core/templates/reportPresets';
 import { resolveActiveTheme } from '../core/themes/topicThemes';
 import { SyncThesisProject } from '../types/project';
@@ -107,7 +107,7 @@ export function ReportPreview({ project }: ReportPreviewProps) {
                       >
                         <div className="bg-[#F4F4F5] px-3.5 py-2 text-[13px] font-medium text-[#18181B] flex items-center justify-between border-b border-[#E4E4E7]">
                           <span className="flex items-center gap-1.5">
-                            <Code2 className="w-4 h-4" style={{ color: accent }} />
+                            <IconCode size={15} style={{ color: accent }} />
                             {cb.filename}
                           </span>
                           <span className="text-[12px] text-[#5F5F68]">{cb.language}</span>

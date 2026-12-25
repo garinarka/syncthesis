@@ -1,7 +1,7 @@
-import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { DEMO_PROJECTS } from '../core/sample/demoProject';
 import { REPORT_PRESETS } from '../core/templates/reportPresets';
+import { IconClose } from '../icons/SyncThesisIcons';
 import { ReportPresetId, SyncThesisProject } from '../types/project';
 
 interface NewProjectModalProps {
@@ -45,7 +45,7 @@ export function NewProjectModal({
               Mulai Proyek Baru
             </h2>
             <p className="text-[13px] text-[#5F5F68] mt-1">
-              Memilih template baru akan mengganti draf yang sedang dibuka. Anda tetap bisa mengurungkannya lewat notifikasi jika perlu.
+              Memilih template baru akan mengganti draf yang sedang dibuka. Anda tetap bisa mengurungkannya lewat tombol Urungkan atau Ctrl+Z.
             </p>
           </div>
           <button
@@ -54,7 +54,7 @@ export function NewProjectModal({
             onClick={onClose}
             className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
           >
-            <X className="w-4 h-4" />
+            <IconClose size={16} />
           </button>
         </div>
 

@@ -1,4 +1,4 @@
-import { RotateCcw, X } from 'lucide-react';
+import { IconClose, IconUndo } from '../icons/SyncThesisIcons';
 
 export interface ToastMessage {
   id: string;
@@ -28,7 +28,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           onClick={toast.onAction}
           className="font-semibold text-[#93B4FF] hover:text-white flex items-center gap-1"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <IconUndo size={14} />
           {toast.actionLabel}
         </button>
       )}
@@ -38,7 +38,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
         onClick={onDismiss}
         className="text-zinc-400 hover:text-white"
       >
-        <X className="w-3.5 h-3.5" />
+        <IconClose size={14} />
       </button>
     </div>
   );

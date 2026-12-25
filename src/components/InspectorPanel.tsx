@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { useState } from 'react';
 import {
   generateProjectWithGemini,
@@ -11,6 +10,7 @@ import {
   detectTopicTheme,
   resolveActiveTheme,
 } from '../core/themes/topicThemes';
+import { IconClose } from '../icons/SyncThesisIcons';
 import {
   SlideRhythmMode,
   SyncThesisProject,
@@ -117,7 +117,7 @@ export function InspectorPanel({
           onClick={onClose}
           className="p-1 rounded-[6px] text-[#5F5F68] hover:bg-[#F4F4F5] hover:text-[#18181B]"
         >
-          <X className="w-4 h-4" />
+          <IconClose size={16} />
         </button>
       </div>
 
