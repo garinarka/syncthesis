@@ -14,6 +14,7 @@ import {
   buildSectionsFromPreset,
   REPORT_PRESETS,
   syncSlidesFromSections,
+  trimAtWordBoundary,
 } from '../src/core/templates/reportPresets';
 import {
   contrastRatio,
@@ -51,10 +52,13 @@ describe('Quality Gates & Non-Destructive Sync', () => {
     }
   });
 
-  it('preserves user-edited speaker notes during slide sync', () => {
+  it('preserves manually edited slide headlines, metrics, and speaker notes during sync', () => {
+    const customTitle = 'Volume ~500 cup/hari menjadi penentu profitabilitas cabang';
     const customNote = 'Catatan khusus pembicara yang tidak boleh hilang.';
-    const editedSlides = COFFEE_STUDY_DEMO.slides.map((s, idx) =>
-      idx === 1 ? { ...s, speakerNotes: customNote } : s
+    const editedSlides = COFFEE_STUDY_DEMO.slides.map((s) =>
+      s.sourceSectionId === 'kopi-bab-2'
+        ? { ...s, actionTitle: customTitle, speakerNotes: customNote, manuallyEdited: true }
+        : s
     );
     const synced = syncSlidesFromSections(
       COFFEE_STUDY_DEMO.sections,
@@ -63,7 +67,51 @@ describe('Quality Gates & Non-Destructive Sync', () => {
       'alternating',
       editedSlides
     );
-    expect(synced[1].speakerNotes).toBe(customNote);
+    const syncedBab2 = synced.find((s) => s.sourceSectionId === 'kopi-bab-2');
+    expect(syncedBab2).toBeDefined();
+    expect(syncedBab2?.actionTitle).toBe(customTitle);
+    expect(syncedBab2?.speakerNotes).toBe(customNote);
+    expect(syncedBab2?.manuallyEdited).toBe(true);
+  });
+
+  it('trims long text at word boundaries without cutting words in half', () => {
+    const text = 'Strategi efisiensi rantai pasok memungkinkan kedai mempertahankan margin kotor stabil.';
+    const trimmed = trimAtWordBoundary(text, 45);
+    expect(trimmed.endsWith('...')).toBe(true);
+    const withoutEllipsis = trimmed.slice(0, -3);
+    expect(text.startsWith(withoutEllipsis)).toBe(true);
+    expect(text[withoutEllipsis.length]).toBe(' ');
+  });
+
+  it('paginates sections with more than 4 bullets into continuation slides without dropping items', () => {
+    const richSection = {
+      id: 'sec-rich',
+      code: 'BAB II',
+      title: 'Enam Temuan Lapangan',
+      body: 'Ringkasan enam temuan utama dari observasi lapangan.',
+      bullets: [
+        'Poin pertama yang sangat jelas',
+        'Poin kedua tentang operasional',
+        'Poin ketiga mengenai bahan baku',
+        'Poin keempat terkait waktu tunggu',
+        'Poin kelima yang tidak boleh hilang',
+        'Poin keenam sebagai penutup temuan',
+      ],
+    };
+
+    const slides = syncSlidesFromSections(
+      [richSection],
+      'Judul Proyek',
+      'Subjudul Proyek',
+      'alternating',
+      []
+    );
+    // Cover + 2 content slides (4 cards + 2 cards)
+    expect(slides).toHaveLength(3);
+    expect(slides[1].cards).toHaveLength(4);
+    expect(slides[2].cards).toHaveLength(2);
+    expect(slides[2].cards?.[0].body).toContain('Poin kelima');
+    expect(slides[2].cards?.[1].body).toContain('Poin keenam');
   });
 
   it('flags em dashes and buzzwords then sanitizes them cleanly', () => {
